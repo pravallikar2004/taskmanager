@@ -1,5 +1,6 @@
 import { useEffect } from 'react';
 import TaskCard from './TaskCard';
+
 export default function TasksGrid({ 
   tasks, 
   currentUser, 
@@ -9,32 +10,39 @@ export default function TasksGrid({
   onUpdateStatus,
   onOpenDeveloperUpdate
 }) {
-  if (!tasks || tasks.length === 0) return null;
 
-  
+  // ✅ Handle empty tasks properly
+  if (!tasks || tasks.length === 0) {
+    return (
+      <div className="p-10 text-center" style={{ opacity: 0.6 }}>
+        No tasks yet.
+      </div>
+    );
+  }
+
+  // ✅ Filter tasks for developer
   const developerTasks = currentUser?.role === 'developer' 
-    ? tasks.filter(task => !task.assigneeEmail || task.assigneeEmail === currentUser.email)
+    ? tasks.filter(task => {
+        const assignee = task.assigneeEmail || task.assignee_email;
+        return !assignee || assignee === currentUser.email;
+      })
     : tasks;
 
-  
   useEffect(() => {
-    console.log('TASK IDS:', developerTasks.map(t => t._id));
+    console.log('TASKS LOADED:', developerTasks);
   }, [developerTasks]);
 
-  const uniqueTasks = Array.from(
-    new Map(developerTasks.map(task => [task._id, task])).values()
-  );
-
   return (
-    <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 p-10"
-    style={{
-      backgroundColor: 'var(--bg)',
-      color: 'var(--text)'
-    }}
+    <div 
+      className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 p-10"
+      style={{
+        backgroundColor: 'var(--bg)',
+        color: 'var(--text)'
+      }}
     >
-      {uniqueTasks.map(task => (
+      {developerTasks.map(task => (
         <TaskCard
-          key={task._id || `${task.title}-${task.createdAt}`}
+          key={task.id || task._id || Math.random()}
           task={task}
           currentUser={currentUser}
           onView={onViewTask}
@@ -44,8 +52,6 @@ export default function TasksGrid({
           onOpenDeveloperUpdate={onOpenDeveloperUpdate}
         />
       ))}
-      
     </div>
   );
-  
 }

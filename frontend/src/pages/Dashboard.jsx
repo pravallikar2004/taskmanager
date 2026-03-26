@@ -17,6 +17,7 @@ export default function Dashboard() {
   const [theme, setTheme] = useState(localStorage.getItem('theme') || 'dark');
   const [currentUser, setCurrentUser] = useState(null);
   const [tasks, setTasks] = useState([]);
+  const [newTaskTitle, setNewTaskTitle] = useState("");
   const [loading, setLoading] = useState(true);
   const [toasts, setToasts] = useState([]);
   const [developers, setDevelopers] = useState([]);
@@ -211,7 +212,44 @@ export default function Dashboard() {
       showToast('Failed to delete task', 'error');
     }
   };
+  
+  const createTask = async () => {
+  if (!newTaskTitle.trim()) {
+    showToast("Enter task title", "error");
+    return;
+  }
 
+  try {
+    console.log("👉 Sending task:", newTaskTitle);
+
+    const res = await authenticatedFetch("/api/tasks", {
+      method: "POST",
+      body: JSON.stringify({
+        title: newTaskTitle,
+        description: ""
+      })
+    });
+
+    const data = await res.json();
+    console.log("👉 Response:", data);
+
+    if (!res.ok) {
+      showToast(data.message || "Failed to create task", "error");
+      return;
+    }
+
+    showToast("Task created successfully", "success");
+
+    setNewTaskTitle("");
+
+    // 🔥 IMPORTANT: reload tasks
+    await loadTasks();
+
+  } catch (err) {
+    console.error("❌ ERROR:", err);
+    showToast("Error creating task", "error");
+  }
+};
   const updateTaskStatus = async (taskId, status) => {
     try {
       const res = await authenticatedFetch(`/api/tasks/${taskId}/status`, {
@@ -407,50 +445,78 @@ export default function Dashboard() {
      color: 'var(--text)'
     }}>
       <TopBar userInfo={currentUser} onLogout={logout} theme={theme} setTheme={setTheme} />
-
       <main className="w-full">
-        {currentUser?.role === 'admin' && (
-          <AdminAnalytics showToast={showToast} refreshAnalytics={initPage} />
-        )}
 
-        {currentUser?.role === 'teamlead' && (
-          <AdminSection
-            developers={developers}
-            onTaskCreated={loadTasks}
-            showToast={showToast}
-          />
-        )}
+  {/* ADMIN */}
+  {currentUser?.role === 'admin' && (
+    <AdminAnalytics showToast={showToast} refreshAnalytics={initPage} />
+  )}
 
-        {currentUser?.role === 'developer' && (
-          <DeveloperSection
-            attendanceStatus={attendanceStatus}
-            hoursWorkedToday={hoursWorkedToday || currentUser?.hoursWorkedToday || 0}
-            punchInTime={punchInTime || currentUser?.punchInTime}
-            punchOutTime={punchOutTime || currentUser?.punchOutTime}
-            onMarkAttendance={markAttendance}
-          />
-        )}
+  {/* TEAMLEAD */}
+  {currentUser?.role === 'teamlead' && (
+    <AdminSection
+      developers={developers}
+      onTaskCreated={loadTasks}
+      showToast={showToast}
+    />
+  )}
 
-        {currentUser?.role !== 'admin' && (
-          <TasksGrid
-            tasks={tasks}
-            currentUser={currentUser}
-            onViewTask={viewTask}
-            onEditTask={editTask}
-            onDeleteTask={deleteTask}
-            onUpdateStatus={updateTaskStatus}
-            onOpenDeveloperUpdate={(task) => setDeveloperUpdateTask(task)}
-          />
-        )}
+  {/* DEVELOPER ATTENDANCE */}
+  {currentUser?.role === 'developer' && (
+    <DeveloperSection
+      attendanceStatus={attendanceStatus}
+      hoursWorkedToday={hoursWorkedToday || currentUser?.hoursWorkedToday || 0}
+      punchInTime={punchInTime || currentUser?.punchInTime}
+      punchOutTime={punchOutTime || currentUser?.punchOutTime}
+      onMarkAttendance={markAttendance}
+    />
+  )}
 
-        {tasks.length === 0 && currentUser?.role !== 'admin' && (
-          <div className="p-10 text-center" style={{ opacity: 0.6 }}>
-           No tasks yet.
-          </div>
-        )}
-      </main>
+  {/* 🔥 ADD TASK INPUT (THIS WAS MISSING) */}
+  {currentUser?.role === 'developer' && (
+    <div style={{ padding: "20px", textAlign: "center" }}>
+      
+      <input
+        type="text"
+        placeholder="Enter task..."
+        value={newTaskTitle}
+        onChange={(e) => setNewTaskTitle(e.target.value)}
+        style={{
+          padding: "10px",
+          marginRight: "10px",
+          borderRadius: "8px"
+        }}
+      />
 
-      {viewingTask && (
+      <button onClick={createTask}>
+        Add Task
+      </button>
+
+    </div>
+  )}
+
+  {/* TASK GRID */}
+  {currentUser?.role !== 'admin' && (
+    <TasksGrid
+      tasks={tasks}
+      currentUser={currentUser}
+      onViewTask={viewTask}
+      onEditTask={editTask}
+      onDeleteTask={deleteTask}
+      onUpdateStatus={updateTaskStatus}
+      onOpenDeveloperUpdate={(task) => setDeveloperUpdateTask(task)}
+    />
+  )}
+
+  {/* EMPTY MESSAGE */}
+  {tasks.length === 0 && currentUser?.role !== 'admin' && (
+    <div className="p-10 text-center" style={{ opacity: 0.6 }}>
+      No tasks yet.
+    </div>
+  )}
+
+</main>
+            {viewingTask && (
         <ViewModal
           task={viewingTask}
           currentUser={currentUser}
